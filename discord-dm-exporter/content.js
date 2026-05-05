@@ -7,65 +7,16 @@ const API = 'https://discord.com/api/v10';
 // Auth / routing helpers
 // ---------------------------------------------------------------------------
 
-// Content scripts run in an isolated JS world, so window.webpackChunkdiscord_app
-// isn't visible here. We inject a <script> tag into the real page context to
-// pull the token via Discord's webpack module cache, then pass it back via a
-// CustomEvent. localStorage is tried first as a fast path.
+// The background service worker intercepts every Discord API request and caches
+// the Authorization header. We simply ask it for the token we need.
 async function getToken() {
-  // Fast path: Discord still writes the token to localStorage on most builds.
-  const stored = localStorage.getItem('token');
-  if (stored && stored.length > 20 && !stored.startsWith('{')) return stored;
+  const response = await chrome.runtime.sendMessage({ action: 'getToken' });
+  if (response?.token) return response.token;
 
-  // Slow path: inject into the page's JS context and read from webpack.
-  return new Promise((resolve, reject) => {
-    const evtName = `__dme_token_${Date.now()}`;
-
-    const handler = e => {
-      document.removeEventListener(evtName, handler);
-      clearTimeout(timer);
-      if (e.detail?.token) {
-        resolve(e.detail.token);
-      } else {
-        reject(new Error(
-          'Could not retrieve Discord token. Make sure you are logged in at discord.com.'
-        ));
-      }
-    };
-
-    const timer = setTimeout(() => {
-      document.removeEventListener(evtName, handler);
-      reject(new Error('Token retrieval timed out. Try refreshing Discord.'));
-    }, 4000);
-
-    document.addEventListener(evtName, handler);
-
-    const s = document.createElement('script');
-    // Runs in real page context — can access webpackChunkdiscord_app
-    s.textContent = `(function(){
-      var t = null;
-      try { t = localStorage.getItem('token'); } catch(_){}
-      if (!t) {
-        try {
-          var m;
-          window.webpackChunkdiscord_app.push([['__dme_probe'],{},function(r){m=r}]);
-          var mods = Object.values(m.c || {});
-          for (var i = 0; i < mods.length; i++) {
-            var exp = mods[i] && mods[i].exports;
-            if (!exp) continue;
-            var fn = (exp.default && exp.default.getToken) || exp.getToken;
-            if (typeof fn === 'function') {
-              var tok = fn();
-              if (tok && tok.length > 20) { t = tok; break; }
-            }
-          }
-        } catch(_){}
-      }
-      document.dispatchEvent(new CustomEvent(${JSON.stringify(evtName)},{detail:{token:t}}));
-    })();`;
-
-    (document.head || document.documentElement).appendChild(s);
-    s.remove();
-  });
+  throw new Error(
+    'Token not captured yet — Discord hasn\'t made an API request since the extension loaded. ' +
+    'Scroll up or down in your DM to trigger one, then try again.'
+  );
 }
 
 function getChannelId() {
