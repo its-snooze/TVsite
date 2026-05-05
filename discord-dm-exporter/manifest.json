@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Discord DM Exporter",
+  "version": "1.0.0",
+  "description": "Export Discord DM conversations to JSON, including reactions, GIFs, and attachments.",
+  "permissions": ["activeTab"],
+  "host_permissions": ["https://discord.com/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Discord DM Exporter"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://discord.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

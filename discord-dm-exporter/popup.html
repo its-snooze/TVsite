@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Discord DM Exporter</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+
+    <div class="header">
+      <div class="logo">⬇</div>
+      <div class="title">
+        <h1>DM Exporter</h1>
+        <p>Export Discord conversations to JSON</p>
+      </div>
+    </div>
+
+    <div id="buttons">
+      <button id="btnVisible" class="btn btn-secondary">
+        <span class="icon">📄</span>
+        <div>
+          <strong>Export Recent</strong>
+          <small>Last ~100 messages</small>
+        </div>
+      </button>
+      <button id="btnAll" class="btn btn-primary">
+        <span class="icon">📚</span>
+        <div>
+          <strong>Export Full History</strong>
+          <small>Entire conversation</small>
+        </div>
+      </button>
+    </div>
+
+    <div id="progressSection" class="hidden">
+      <div class="bar-wrap"><div id="progressBar" class="bar"></div></div>
+      <p id="progressMsg">Starting…</p>
+    </div>
+
+    <div id="result" class="hidden"></div>
+
+    <p class="hint">Navigate to a DM before exporting</p>
+
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
