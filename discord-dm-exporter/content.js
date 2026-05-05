@@ -7,12 +7,65 @@ const API = 'https://discord.com/api/v10';
 // Auth / routing helpers
 // ---------------------------------------------------------------------------
 
-function getToken() {
-  const token = localStorage.getItem('token');
-  if (token && token.length > 20) return token;
-  throw new Error(
-    'Discord auth token not found. Make sure you are logged in to the Discord web app (discord.com).'
-  );
+// Content scripts run in an isolated JS world, so window.webpackChunkdiscord_app
+// isn't visible here. We inject a <script> tag into the real page context to
+// pull the token via Discord's webpack module cache, then pass it back via a
+// CustomEvent. localStorage is tried first as a fast path.
+async function getToken() {
+  // Fast path: Discord still writes the token to localStorage on most builds.
+  const stored = localStorage.getItem('token');
+  if (stored && stored.length > 20 && !stored.startsWith('{')) return stored;
+
+  // Slow path: inject into the page's JS context and read from webpack.
+  return new Promise((resolve, reject) => {
+    const evtName = `__dme_token_${Date.now()}`;
+
+    const handler = e => {
+      document.removeEventListener(evtName, handler);
+      clearTimeout(timer);
+      if (e.detail?.token) {
+        resolve(e.detail.token);
+      } else {
+        reject(new Error(
+          'Could not retrieve Discord token. Make sure you are logged in at discord.com.'
+        ));
+      }
+    };
+
+    const timer = setTimeout(() => {
+      document.removeEventListener(evtName, handler);
+      reject(new Error('Token retrieval timed out. Try refreshing Discord.'));
+    }, 4000);
+
+    document.addEventListener(evtName, handler);
+
+    const s = document.createElement('script');
+    // Runs in real page context — can access webpackChunkdiscord_app
+    s.textContent = `(function(){
+      var t = null;
+      try { t = localStorage.getItem('token'); } catch(_){}
+      if (!t) {
+        try {
+          var m;
+          window.webpackChunkdiscord_app.push([['__dme_probe'],{},function(r){m=r}]);
+          var mods = Object.values(m.c || {});
+          for (var i = 0; i < mods.length; i++) {
+            var exp = mods[i] && mods[i].exports;
+            if (!exp) continue;
+            var fn = (exp.default && exp.default.getToken) || exp.getToken;
+            if (typeof fn === 'function') {
+              var tok = fn();
+              if (tok && tok.length > 20) { t = tok; break; }
+            }
+          }
+        } catch(_){}
+      }
+      document.dispatchEvent(new CustomEvent(${JSON.stringify(evtName)},{detail:{token:t}}));
+    })();`;
+
+    (document.head || document.documentElement).appendChild(s);
+    s.remove();
+  });
 }
 
 function getChannelId() {
@@ -268,7 +321,7 @@ async function enrichReactions(messages, channelId, token, onProgress) {
 // ---------------------------------------------------------------------------
 
 async function doExport(fetchAll, onProgress) {
-  const token = getToken();
+  const token = await getToken();
   const channelId = getChannelId();
 
   onProgress({ stage: 'init', message: 'Connecting…' });
